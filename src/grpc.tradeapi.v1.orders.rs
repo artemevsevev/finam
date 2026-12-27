@@ -155,6 +155,7 @@ pub struct Order {
     #[prost(string, tag = "2")]
     pub symbol: ::prost::alloc::string::String,
     /// Количество в шт.
+    /// Для ORDER_TYPE_MULTI_LEG — количество комплектов (спредов). В ответах GetOrder, GetOrders, CancelOrder и подписок — количество комплектов после сокращения пропорций ног; объёмы по ногам и подробности — в описании поля legs
     #[prost(message, optional, tag = "3")]
     pub quantity: ::core::option::Option<
         super::super::super::super::google::r#type::Decimal,
@@ -168,7 +169,7 @@ pub struct Order {
     /// Срок действия заявки
     #[prost(enumeration = "TimeInForce", tag = "6")]
     pub time_in_force: i32,
-    /// Необходимо для лимитной и стоп лимитной заявки
+    /// Необходимо для лимитной и стоп лимитной заявки. Для ORDER_TYPE_MULTI_LEG — цена одного комплекта (спреда)
     #[prost(message, optional, tag = "7")]
     pub limit_price: ::core::option::Option<
         super::super::super::super::google::r#type::Decimal,
@@ -181,7 +182,21 @@ pub struct Order {
     /// Необходимо для стоп рыночной и стоп лимитной заявки
     #[prost(enumeration = "StopCondition", tag = "9")]
     pub stop_condition: i32,
-    /// Необходимо для мульти лег заявки
+    /// Необходимо для заявки ORDER_TYPE_MULTI_LEG — покупка или продажа стратегии из 2–4 ног на одном базовом активе. Для такой заявки также обязательна limit_price.
+    ///
+    /// Поля:
+    ///
+    /// * symbol — базовый актив стратегии, а не одна из ног;
+    /// * quantity — количество комплектов (спредов), которое выставляется;
+    /// * quantity в legs — пропорция ноги внутри одного комплекта, целое число больше 0;
+    /// * side в legs — направление ноги, ноги могут быть разнонаправленными;
+    /// * limit_price — цена одного комплекта, передаётся без изменений.
+    ///
+    /// Объём по каждой ноге = quantity заявки × quantity ноги. Если у quantity ног есть общий делитель, сервис сократит пропорции и во столько же раз увеличит количество комплектов: «1 комплект с ногами 2 и 4» уйдёт как «2 комплекта с ногами 1 и 2», объёмы по ногам (2 и 4) не изменятся. limit_price при этом не пересчитывается и применяется к сокращённому комплекту, поэтому указывайте уже сокращённые пропорции — например 1 и 2, а не 2 и 4. Тогда и числа в ответах совпадут с отправленными.
+    ///
+    /// В ответах: PlaceOrder возвращает order так, как вы его отправили, а initial_quantity, executed_quantity и remaining_quantity — после сокращения пропорций (для «1 комплект, ноги 2 и 4» вернётся 2). GetOrder, GetOrders, CancelOrder и подписки возвращают заявку после сокращения: quantity ног — сокращённые пропорции, quantity — увеличенное во столько же раз количество комплектов. Фактический объём по ноге в любом ответе = quantity × quantity ноги.
+    ///
+    /// Пример тела запроса — в описании метода PlaceOrder.
     #[prost(message, repeated, tag = "10")]
     pub legs: ::prost::alloc::vec::Vec<Leg>,
     /// Уникальный идентификатор заявки. Автоматически генерируется, если не отправлен. (максимум 20 символов)
@@ -200,7 +215,7 @@ pub struct Leg {
     /// Символ инструмента
     #[prost(string, tag = "1")]
     pub symbol: ::prost::alloc::string::String,
-    /// Количество
+    /// Пропорция ноги внутри одного комплекта мульти лег заявки — целое число больше 0. Объём по ноге = quantity заявки × quantity ноги. Подробнее — в описании поля Order.legs
     #[prost(message, optional, tag = "2")]
     pub quantity: ::core::option::Option<
         super::super::super::super::google::r#type::Decimal,
@@ -368,7 +383,7 @@ pub enum OrderType {
     Stop = 3,
     /// Стоп заявка лимитная
     StopLimit = 4,
-    /// Мульти лег заявка
+    /// Мульти лег заявка — стратегия из 2–4 ног (спред) на одном базовом активе. Требует заполнения legs и limit_price
     MultiLeg = 5,
 }
 impl OrderType {
@@ -841,6 +856,20 @@ pub mod orders_service_client {
         /// }
         ///
         /// Поле account_id берется из URL-пути, остальные поля передаются в теле запроса
+        ///
+        /// Пример мультилег-заявки: один комплект состоит из ног в пропорции 1:2. В заявке указано 2 комплекта, поэтому суммарное количество контрактов по ногам составляет 2 и 4 соответственно; symbol — базовый актив стратегии, ноги перечислены в legs; limit_price — цена одного комплекта. Расчёт количества — в описании поля legs:
+        /// {
+        /// "symbol": "SPX@\_SP",
+        /// "type": "ORDER_TYPE_MULTI_LEG",
+        /// "side": "SIDE_BUY",
+        /// "quantity": { "value": "2" },
+        /// "time_in_force": "TIME_IN_FORCE_DAY",
+        /// "limit_price": { "value": "1.25" },
+        /// "legs": \[
+        /// { "symbol": "SPXW  270930C07800000", "side": "SIDE_BUY", "quantity": { "value": "1" } },
+        /// { "symbol": "SPXW  270930C07900000", "side": "SIDE_SELL", "quantity": { "value": "2" } }
+        /// \]
+        /// }
         pub async fn place_order(
             &mut self,
             request: impl tonic::IntoRequest<super::Order>,

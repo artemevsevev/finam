@@ -13,6 +13,7 @@ use crate::proto::grpc::tradeapi::v1::{
     assets::assets_service_client::AssetsServiceClient,
     auth::{AuthRequest, auth_service_client::AuthServiceClient},
     marketdata::market_data_service_client::MarketDataServiceClient,
+    news::news_service_client::NewsServiceClient,
     orders::orders_service_client::OrdersServiceClient,
 };
 
@@ -29,6 +30,8 @@ pub type FinamAuthServiceClient =
     AuthServiceClient<InterceptedService<Channel, FinamSdkInterceptor>>;
 pub type FinamMarketDataServiceClient =
     MarketDataServiceClient<InterceptedService<Channel, FinamSdkInterceptor>>;
+pub type FinamNewsServiceClient =
+    NewsServiceClient<InterceptedService<Channel, FinamSdkInterceptor>>;
 pub type FinamOrdersServiceClient =
     OrdersServiceClient<InterceptedService<Channel, FinamSdkInterceptor>>;
 
@@ -36,13 +39,14 @@ pub type FinamOrdersServiceClient =
 ///
 /// Предоставляет доступ к различным сервисам API Финам через gRPC.
 /// Включает в себя клиенты для работы со счетами, активами, аутентификацией,
-/// рыночными данными и ордерами.
+/// рыночными данными, новостями и ордерами.
 #[derive(Clone, Debug)]
 pub struct FinamSdk {
     accounts: FinamAccountsServiceClient,
     assets: FinamAssetsServiceClient,
     auth: FinamAuthServiceClient,
     market_data: FinamMarketDataServiceClient,
+    news: FinamNewsServiceClient,
     orders: FinamOrdersServiceClient,
 }
 
@@ -85,7 +89,8 @@ impl FinamSdk {
                 channel.clone(),
                 interceptor.clone(),
             ),
-            orders: OrdersServiceClient::with_interceptor(channel.clone(), interceptor.clone()),
+            news: NewsServiceClient::with_interceptor(channel.clone(), interceptor.clone()),
+            orders: OrdersServiceClient::with_interceptor(channel, interceptor),
         })
     }
 
@@ -135,6 +140,24 @@ impl FinamSdk {
     /// * Клиент `MarketDataServiceClient` для взаимодействия с API рыночных данных Финам.
     pub fn market_data(&self) -> FinamMarketDataServiceClient {
         self.market_data.clone()
+    }
+
+    /// Возвращает клиент для получения новостей, истории, списка источников
+    /// и подписки на события. Пустой список событий в потоке означает heartbeat.
+    ///
+    /// ```no_run
+    /// use finam::{FinamSdk, proto::grpc::tradeapi::v1::news::GetNewsSourcesRequest};
+    ///
+    /// async fn sources(sdk: &FinamSdk) -> Result<(), tonic::Status> {
+    ///     let response = sdk.news().get_news_sources(GetNewsSourcesRequest {}).await?;
+    ///     for source in response.into_inner().sources {
+    ///         println!("{} {}", source.id, source.name);
+    ///     }
+    ///     Ok(())
+    /// }
+    /// ```
+    pub fn news(&self) -> FinamNewsServiceClient {
+        self.news.clone()
     }
 
     /// Возвращает клиент для работы с ордерами.
@@ -444,3 +467,6 @@ mod tests {
         assert!(task_completed.load(Ordering::SeqCst));
     }
 }
+
+#[cfg(test)]
+mod news_tests;

@@ -28,6 +28,10 @@ pub mod grpc {
                 include!("grpc.tradeapi.v1.marketdata.rs");
             }
 
+            pub mod news {
+                include!("grpc.tradeapi.v1.news.rs");
+            }
+
             pub mod orders {
                 include!("grpc.tradeapi.v1.orders.rs");
             }

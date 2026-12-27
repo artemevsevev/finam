@@ -59,7 +59,7 @@ pub struct GetAssetRequest {
     pub account_id: ::prost::alloc::string::String,
 }
 /// Список информации по конкретному инструменту
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct GetAssetResponse {
     /// Код режима торгов
     #[prost(string, tag = "1")]
@@ -85,7 +85,7 @@ pub struct GetAssetResponse {
     /// Кол-во десятичных знаков в цене
     #[prost(int32, tag = "10")]
     pub decimals: i32,
-    /// Минимальный шаг цены. Для расчета финального ценового шага: min_step/(10ˆdecimals)
+    /// Минимальный шаг цены. Для расчета финального ценового шага: min_step/(10ˆdecimals). 0 при заполненном price_step означает, что шаг цены не постоянный — смотрите price_step
     #[prost(int64, tag = "11")]
     pub min_step: i64,
     /// Кол-во штук в лоте
@@ -102,6 +102,14 @@ pub struct GetAssetResponse {
     /// Валюта котировки, может не совпадать с валютой режима торгов инструмента
     #[prost(string, tag = "13")]
     pub quote_currency: ::prost::alloc::string::String,
+    /// Шаг цены, зависящий от цены заявки. Заполняется только когда min_step = 0: используйте step, если цена заявки ниже threshold_price, и step_from_threshold, если равна или выше
+    #[prost(message, optional, tag = "17")]
+    pub price_step: ::core::option::Option<get_asset_response::PriceStep>,
+    /// Денежное изменение стоимости одной единицы инструмента (для деривативов — одного контракта) при увеличении котировки на 1,0 в принятой для инструмента шкале цен. Значение выражается в валюте расчётов соответствующего режима торгов, которая может отличаться от quote_currency.
+    ///
+    /// Денежная стоимость минимального шага цены равна price_cost × шаг котировки. Для облигации с котировкой в процентах от номинала изменение на 1,0 означает переход, например, с 99% до 100%. Для фьючерса с котировкой в пунктах — движение на один пункт.
+    #[prost(double, tag = "18")]
+    pub price_cost: f64,
     #[prost(oneof = "get_asset_response::AssetDetails", tags = "14, 15, 16")]
     pub asset_details: ::core::option::Option<get_asset_response::AssetDetails>,
 }
@@ -147,6 +155,25 @@ pub mod get_asset_response {
         /// Символьный код валюты номинала облигации (например, RUB, USD).
         #[prost(string, tag = "2")]
         pub currency: ::prost::alloc::string::String,
+    }
+    /// Шаг цены, зависящий от цены заявки (например, у американских опционов). Все три поля заполнены всегда, когда заполнен объект
+    #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+    pub struct PriceStep {
+        /// Шаг цены, если цена заявки ниже threshold_price
+        #[prost(message, optional, tag = "1")]
+        pub step: ::core::option::Option<
+            super::super::super::super::super::google::r#type::Decimal,
+        >,
+        /// Порог цены заявки, начиная с которого действует step_from_threshold
+        #[prost(message, optional, tag = "2")]
+        pub threshold_price: ::core::option::Option<
+            super::super::super::super::super::google::r#type::Decimal,
+        >,
+        /// Шаг цены, если цена заявки равна threshold_price или выше
+        #[prost(message, optional, tag = "3")]
+        pub step_from_threshold: ::core::option::Option<
+            super::super::super::super::super::google::r#type::Decimal,
+        >,
     }
     #[derive(Clone, PartialEq, Eq, Hash, ::prost::Oneof)]
     pub enum AssetDetails {
