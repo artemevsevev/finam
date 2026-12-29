@@ -235,6 +235,12 @@ pub struct Quote {
     /// Признак того, что данные являются снэпшотом
     #[prost(bool, tag = "17")]
     pub is_data_snapshot: bool,
+    /// Время последнего обновления лучшей цены аска. Заполняется при наличии активного аска
+    #[prost(message, optional, tag = "18")]
+    pub ask_time: ::core::option::Option<::prost_types::Timestamp>,
+    /// Время последнего обновления лучшей цены бида. Заполняется при наличии активного бида
+    #[prost(message, optional, tag = "19")]
+    pub bid_time: ::core::option::Option<::prost_types::Timestamp>,
     #[prost(oneof = "quote::Additions", tags = "50")]
     pub additions: ::core::option::Option<quote::Additions>,
 }
